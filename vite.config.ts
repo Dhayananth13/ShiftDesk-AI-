@@ -19,8 +19,9 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const rootDir = import.meta.dirname;
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -30,8 +31,39 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              },
+              {
+                name: 'vendor-motion',
+                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
+              },
+              {
+                name: 'vendor-three-core',
+                test: /node_modules[\\/]three[\\/](build|src)[\\/]/,
+              },
+              {
+                name: 'vendor-postprocessing',
+                test: /node_modules[\\/](postprocessing|@react-three[\\/]postprocessing|n8ao)[\\/]/,
+              },
+              {
+                name: 'vendor-r3f',
+                test: /node_modules[\\/](@react-three|three-stdlib|maath|camera-controls|suspend-react|its-fine|react-use-measure)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+      chunkSizeWarningLimit: 700,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
