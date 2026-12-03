@@ -70,7 +70,7 @@ function buildShapes(N: number) {
   const set = (k: number, i: number, x: number, y: number, z: number) => { P[k][i*3] = x; P[k][i*3+1] = y; P[k][i*3+2] = z; };
   for (let i = 0; i < N; i++) {
     seed[i] = R();
-    let u = R()*2-1, a = R()*6.2832, r = 3 + Math.pow(R(), 1.5)*16; const s = Math.sqrt(1-u*u);
+    let u = R()*2-1, a = R()*6.2832, r = 0.8 + Math.pow(R(), 1.25)*15; const s = Math.sqrt(1-u*u);
     set(0, i, Math.cos(a)*s*r, u*r*0.7, Math.sin(a)*s*r - 4);                       // deep-space field
     if (i % 10 < 5) set(1, i, g()*0.08, g()*0.08, g()*0.08);                          // single point
     else { r = 0.35 + Math.pow(R(), 1.5)*2.8; a = R()*6.2832; set(1, i, Math.cos(a)*r, g()*0.05*r, Math.sin(a)*r); }
@@ -92,12 +92,44 @@ function buildShapes(N: number) {
   return { P, col, seed };
 }
 
-const STORY = [
-  { lab: "01 — The call", h: "One caller.", p: "A homeowner in Chennai with an AC that won't cool. One voice, one request, and the desk is already listening." },
-  { lab: "02 — Gemini Live", h: "Every language.", p: "Tamil, Telugu, Hindi, Tanglish or Spanish. The desk replies in whatever the caller speaks, even when they switch mid-sentence." },
-  { lab: "03 — Sentiment gate −0.50", h: "Frustration detected.", p: "A repeat caller's tone drops below the threshold. The gate is deterministic, so escalation happens the same way every time." },
-  { lab: "04 — A2A hand-off", h: "Handed off. Nothing repeated.", p: "FrontAgent passes the booking, language and history to the Specialist by reference. The caller never starts over." },
-  { lab: "05 — ShiftDesk Holo", h: "Shared context.", p: "Every agent sees the same bookings, stock levels and tickets, grounded in SQLite." },
+const STORY: { lab: string; h: string; p: string; card: ReactNode }[] = [
+  { lab: "01 — The call", h: "One caller.", p: "A homeowner in Chennai with an AC that won't cool. One voice, one request, and the desk is already listening.",
+    card: <div className="pi-card">
+      <p className="pi-cl">Sample call · seed data</p>
+      <div className="pi-msg pi-u"><b>Caller · Tanglish</b>AC cooling aagala. BK-1001 booking status enna?</div>
+      <div className="pi-msg pi-a"><b>FrontAgent · get_booking</b>BK-1001 is confirmed: HVAC Compressor Inspection, 29 Nov, 10:00.</div>
+    </div> },
+  { lab: "02 — Gemini Live", h: "Every language.", p: "Tamil, Telugu, Hindi, Tanglish or Spanish. The desk replies in whatever the caller speaks, even when they switch mid-sentence.",
+    card: <div className="pi-card">
+      <p className="pi-cl">11 Indian languages fully supported</p>
+      <div className="pi-chips">{["English","தமிழ்","తెలుగు","हिंदी","ಕನ್ನಡ","മലയാളം","বাংলা","मराठी","ગુજરાતી","ਪੰਜਾਬੀ","ଓଡ଼ିଆ"].map(l => <span key={l}>{l}</span>)}</div>
+      <p className="pi-cn">Plus every language Gemini Live supports. IDs like BK-1001 stay in Latin script.</p>
+    </div> },
+  { lab: "03 — Sentiment gate −0.50", h: "Frustration detected.", p: "A repeat caller's tone drops below the threshold. The gate is deterministic, so escalation happens the same way every time.",
+    card: <div className="pi-card">
+      <p className="pi-cl">Gate reading · sample turn</p>
+      <div className="pi-meter"><i style={{ left: "25%" }} className="pi-th" /><i style={{ left: "17%" }} className="pi-nd" /></div>
+      <div className="pi-scale"><span>−1.00</span><span className="pi-or">score −0.66 ≤ −0.50</span><span>+1.00</span></div>
+      <div className="pi-sig"><code>repeat_contact_frustration</code><code>high_frustration_lexicon</code><code>repeat_id_complaint_3x</code></div>
+    </div> },
+  { lab: "04 — A2A hand-off", h: "Handed off. Nothing repeated.", p: "FrontAgent passes the booking, language and history to the Specialist by reference. The caller never starts over.",
+    card: <div className="pi-card">
+      <p className="pi-cl">ConversationContext · passed by reference</p>
+      <dl className="pi-kv">
+        <dt>From → to</dt><dd><span className="pi-bl">FrontAgent</span> → <span className="pi-or">EscalationAgent</span></dd>
+        <dt>Booking</dt><dd>BK-1001</dd><dt>Language</dt><dd>ta-IN · Tanglish</dd>
+        <dt>History</dt><dd>all turns kept</dd><dt>Questions repeated</dt><dd className="pi-ok">0</dd>
+      </dl>
+    </div> },
+  { lab: "05 — ShiftDesk Holo", h: "Shared context.", p: "Every agent sees the same bookings, stock levels and tickets, grounded in SQLite.",
+    card: <div className="pi-card">
+      <p className="pi-cl">Tool calls · SQLite grounded</p>
+      <ul className="pi-log">
+        <li><code>get_booking</code><span>BK-1001 · confirmed</span></li>
+        <li><code>get_inventory_item</code><span>SKU-103 · 0 in stock</span></li>
+        <li><code>create_ticket</code><span>priority ticket opened</span></li>
+      </ul>
+    </div> },
 ];
 const LANGS = ["தமிழ்", "తెలుగు", "हिंदी", "ಕನ್ನಡ", "മലയാളം", "Español", "العربية", "日本語"];
 
@@ -145,8 +177,14 @@ export default function ParticleIntro({ amp = 0, warm = 0, onOpenDesk, onJudgeTo
     const frame = (now: number) => {
       if (!running) return;
       const t = reduced ? 20 : (now - t0)/1000;
-      const top = root.getBoundingClientRect().top;                // works whether the page or a container scrolls
-      const target = Math.min(Math.max(-top/innerHeight, 0), STAGES - 1);
+      // progress from each section's real position, so sections can be any height
+      const secs = root.querySelectorAll<HTMLElement>(":scope > .pi-sec");
+      let target = 0;
+      for (let k = 0; k < Math.min(secs.length, STAGES); k++) {
+        const r = secs[k].getBoundingClientRect();
+        if (r.top <= 0) target = k + Math.min(-r.top / Math.max(r.height, 1), 1);
+      }
+      target = Math.min(Math.max(target, 0), STAGES - 1);
       cur = reduced ? target : cur + (target - cur)*0.08;
       let from = Math.floor(cur); if (from >= STAGES - 1) from = STAGES - 2;
       const f = Math.min(Math.max((cur - from - .15)/.7, 0), 1), mix = f*f*(3 - 2*f);
@@ -173,7 +211,7 @@ export default function ParticleIntro({ amp = 0, warm = 0, onOpenDesk, onJudgeTo
     };
   }, []);
 
-  const go = (k: number) => rootRef.current?.children[k + 1]?.scrollIntoView({ behavior: "smooth" });
+  const go = (k: number) => rootRef.current?.querySelectorAll(":scope > .pi-sec")[k]?.scrollIntoView({ behavior: "smooth" });
 
   return (
     <div ref={rootRef} className="pi-root">
@@ -188,13 +226,18 @@ export default function ParticleIntro({ amp = 0, warm = 0, onOpenDesk, onJudgeTo
             <button className="pi-btn pi-pri" onClick={() => { go(6); onOpenDesk?.(); }}>Open Live Desk</button>
             <button className="pi-btn" onClick={() => { go(1); onJudgeTour?.(); }}>Take the Judge Tour</button>
           </div>
+          <div className="pi-stats">
+            <div><b>11</b><span>Indian languages fully supported</span></div>
+            <div><b>100%</b><span>escalation precision and recall on 28 test scenarios</span></div>
+            <div><b>4.90/5</b><span>context kept across the hand-off</span></div>
+          </div>
         </div>
       </section>
       {STORY.map((s, i) => (
         <section className="pi-sec" key={s.lab} style={{ position: "relative" }}>
           {i === 1 && <div className="pi-langs" aria-hidden="true">{LANGS.map((l, k) =>
             <span key={l} style={{ left: `${46 + (k*37) % 44}%`, top: `${14 + k*10}%`, animationDelay: `${-k}s` }}>{l}</span>)}</div>}
-          <div className="pi-txt"><p className="pi-lab">{s.lab}</p><h2 className="pi-h2">{s.h}</h2><p className="pi-p">{s.p}</p></div>
+          <div className="pi-txt"><p className="pi-lab">{s.lab}</p><h2 className="pi-h2">{s.h}</h2><p className="pi-p">{s.p}</p>{s.card}</div>
         </section>
       ))}
       <section className="pi-sec pi-desk">{children}</section>
@@ -205,7 +248,8 @@ export default function ParticleIntro({ amp = 0, warm = 0, onOpenDesk, onJudgeTo
 const CSS = `
 .pi-root{position:relative;color:#fff;font-family:"Inter Tight",Inter,system-ui,sans-serif}
 .pi-gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
-.pi-sec{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;padding:96px max(6vw,20px)}
+.pi-sec{position:relative;z-index:1;min-height:82vh;display:flex;align-items:center;padding:72px max(6vw,20px)}
+.pi-sec:first-of-type{min-height:92vh}
 .pi-desk{display:block}
 .pi-txt{max-width:540px;opacity:0;transform:translateY(16px);transition:opacity .6s ease-out,transform .6s ease-out;text-shadow:0 2px 24px rgba(5,6,15,.9)}
 .pi-txt.pi-in{opacity:1;transform:none}
@@ -217,6 +261,34 @@ const CSS = `
 .pi-btn{font-family:inherit;font-weight:500;font-size:15px;color:#fff;min-height:46px;padding:0 22px;border-radius:999px;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);backdrop-filter:blur(12px)}
 .pi-btn:hover{background:rgba(255,255,255,.07)}
 .pi-pri{border:0;background:linear-gradient(90deg,#FF8A3D,#9A7BFF 50%,#3D7BFF);color:#0a0b14}
+.pi-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:40px;max-width:560px}
+.pi-stats div{padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+.pi-stats b{display:block;font-size:24px;font-weight:500;letter-spacing:-.02em}
+.pi-stats span{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.55);margin-top:4px}
+.pi-card{margin-top:28px;padding:18px 20px;border-radius:18px;background:rgba(10,12,26,.6);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(12px);max-width:480px;text-shadow:none}
+.pi-cl{font:11px/1 "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.45);margin:0 0 14px}
+.pi-cn{font-size:13px;color:rgba(255,255,255,.55);margin:12px 0 0}
+.pi-msg{font-size:14.5px;line-height:1.45;padding:10px 14px;border-radius:14px;margin-top:8px;max-width:92%}
+.pi-msg b{display:block;font:500 11px "JetBrains Mono",ui-monospace,monospace;margin-bottom:4px;color:rgba(255,255,255,.5)}
+.pi-u{background:rgba(255,255,255,.06)}
+.pi-a{margin-left:auto;background:rgba(61,123,255,.14);border:1px solid rgba(61,123,255,.3)}
+.pi-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pi-chips span{font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03)}
+.pi-chips span:first-child{border-color:transparent;background:linear-gradient(#0c0e1c,#0c0e1c) padding-box,linear-gradient(90deg,#FF8A3D,#3D7BFF) border-box}
+.pi-meter{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,#FF8A3D,#9A7BFF 50%,#3D7BFF)}
+.pi-meter i{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.pi-th{width:2px;height:22px;background:#fff;opacity:.8}
+.pi-nd{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,138,61,.35)}
+.pi-scale{display:flex;justify-content:space-between;font:11px "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.45);margin-top:10px}
+.pi-sig{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.pi-sig code,.pi-log code{font:11.5px "JetBrains Mono",ui-monospace,monospace;padding:4px 8px;border-radius:8px;background:rgba(255,138,61,.1);color:#FFB36B}
+.pi-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px}
+.pi-kv dt{color:rgba(255,255,255,.5)}.pi-kv dd{margin:0;text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+.pi-log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pi-log li{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px;color:rgba(255,255,255,.75)}
+.pi-log code{background:rgba(61,123,255,.12);color:#9DBBFF}
+.pi-or{color:#FFB36B}.pi-bl{color:#7FA8FF}.pi-ok{color:#8FE3B0}
+@media(max-width:600px){.pi-stats{grid-template-columns:1fr}.pi-card{padding:14px 16px}}
 .pi-langs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pi-langs span{position:absolute;font-size:clamp(15px,1.6vw,22px);color:rgba(255,255,255,.3);animation:pi-fl 9s ease-in-out infinite}
 @keyframes pi-fl{50%{transform:translate(10px,-14px);color:rgba(255,255,255,.5)}}
